@@ -1,4 +1,6 @@
 $ErrorActionPreference = 'Stop'
+$curl = Join-Path $env:SystemRoot 'System32\curl.exe'
+if (-not (Test-Path $curl)) { throw 'Windows native curl.exe is required' }
 $project = Split-Path -Parent $PSScriptRoot
 Set-Location $project
 $root = Join-Path ([IO.Path]::GetTempPath()) ("http83-" + [guid]::NewGuid())
@@ -28,15 +30,15 @@ try {
     }
     Assert ((Get-Content $log -Raw) -match 'Listening') 'server started'
     function Status($expected,$path,$label,[string[]]$extra=@()) {
-        $code = & curl.exe --noproxy '*' -sS --max-time 8 -o NUL -w '%{http_code}' @extra "$base$path"
+        $code = & $curl --noproxy 127.0.0.1 -sS --max-time 8 -o NUL -w '%{http_code}' @extra "$base$path"
         if ($LASTEXITCODE -ne 0) { throw "curl failed: $label" }
         Assert ($code -eq "$expected") "$label ($code)"
     }
     Status 200 '/' 'index'
     $out = Join-Path $root 'download.tmp'
-    & curl.exe --noproxy '*' -fsS "$base/sample.txt" -o $out
+    & $curl --noproxy 127.0.0.1 -fsS "$base/sample.txt" -o $out
     Assert ((Get-FileHash $out).Hash -eq (Get-FileHash (Join-Path $root 'sample.txt')).Hash) 'exact text response'
-    & curl.exe --noproxy '*' -fsS "$base/large.bin" -o $out
+    & $curl --noproxy 127.0.0.1 -fsS "$base/large.bin" -o $out
     Assert ((Get-FileHash $out).Hash -eq (Get-FileHash (Join-Path $root 'large.bin')).Hash) 'exact large binary response'
     Status 200 '/empty.txt' 'empty file'
     Status 200 '/nested/a%20b.txt?q=1' 'encoded filename and query'
@@ -49,13 +51,13 @@ try {
     Status 403 '/nested' 'directory'
     Status 405 '/' 'unsupported method' @('-X','POST')
     Status 400 '/' 'missing host' @('-H','Host:')
-    $head = & curl.exe --noproxy '*' -fsSI "$base/sample.svg"
+    $head = & $curl --noproxy 127.0.0.1 -fsSI "$base/sample.svg"
     Assert (($head -join "`n") -match 'Content-Type: image/svg\+xml') 'HEAD MIME'
     $changed = Join-Path $root 'change.txt'
     [IO.File]::WriteAllText($changed,'before')
-    Assert ((& curl.exe --noproxy '*' -fsS "$base/change.txt") -eq 'before') 'initial cache read'
+    Assert ((& $curl --noproxy 127.0.0.1 -fsS "$base/change.txt") -eq 'before') 'initial cache read'
     [IO.File]::WriteAllText($changed,'after!')
-    Assert ((& curl.exe --noproxy '*' -fsS "$base/change.txt") -eq 'after!') 'cache invalidation'
+    Assert ((& $curl --noproxy 127.0.0.1 -fsS "$base/change.txt") -eq 'after!') 'cache invalidation'
     Add-Type -AssemblyName System.Net.Http
     $client = New-Object System.Net.Http.HttpClient
     try {
@@ -68,7 +70,7 @@ try {
         }
         Write-Host 'PASS: 64 concurrent requests'
     } finally { $client.Dispose() }
-    $metrics = & curl.exe --noproxy '*' -fsS "$base/__status"
+    $metrics = & $curl --noproxy 127.0.0.1 -fsS "$base/__status"
     Assert (($metrics -join '') -match 'Cache hits</dt><dd>[1-9]') 'live cache hits'
     Assert (($metrics -join '') -match 'LRU evictions</dt><dd>[1-9]') 'live LRU evictions'
     Write-Host 'All Windows integration checks passed.'
