@@ -1,5 +1,5 @@
 Configuration,requests,elapsed_ms,requests_per_second
-workers=1 cache=0,400,549,728.6
-workers=1 cache=16,400,473,845.7
-workers=4 cache=0,400,474,843.9
-workers=4 cache=16,400,483,828.2
+workers=1 cache=0,400,496,806.5
+workers=1 cache=16,400,521,767.8
+workers=4 cache=0,400,487,821.4
+workers=4 cache=16,400,471,849.3

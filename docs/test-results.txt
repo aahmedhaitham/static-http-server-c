@@ -1,5 +1,7 @@
 mkdir -p build
-cc -D_POSIX_C_SOURCE=200809L -Iinclude -std=c11 -O2 -Wall -Wextra -Wpedantic -Werror -pthread tests/unit.c src/cache.c src/security.c src/http.c -o build/unit -pthread
+cc -Iinclude -D_POSIX_C_SOURCE=200809L -std=c11 -O2 -Wall -Wextra -Wpedantic -Werror -pthread src/cache.c src/http.c src/main.c src/platform.c src/security.c src/server.c src/thread_pool.c -o build/httpserver -pthread
+mkdir -p build
+cc -Iinclude -D_POSIX_C_SOURCE=200809L -std=c11 -O2 -Wall -Wextra -Wpedantic -Werror -pthread tests/unit.c src/cache.c src/security.c src/http.c src/platform.c -o build/unit -pthread
 ./build/unit
 PASS: 8 path normalization cases
 PASS: 9 request parser cases
