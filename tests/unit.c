@@ -30,7 +30,7 @@ static int make_pair(socket_t pair[2]) {
 #endif
 }
 static void request_case(const char *input, int result, int head) {
-    socket_t sockets[2];
+    socket_t sockets[2] = {BAD_SOCKET, BAD_SOCKET};
     assert(make_pair(sockets) == 0);
     assert(send_all(sockets[0], input, strlen(input)) == 0);
 #ifdef _WIN32
