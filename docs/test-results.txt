@@ -1,0 +1,33 @@
+mkdir -p build
+cc -D_POSIX_C_SOURCE=200809L -Iinclude -std=c11 -O2 -Wall -Wextra -Wpedantic -Werror -pthread tests/unit.c src/cache.c src/security.c src/http.c -o build/unit -pthread
+./build/unit
+PASS: 8 path normalization cases
+PASS: 9 request parser cases
+PASS: LRU ordering, eviction, invalidation and counters
+bash tests/integration.sh
+PASS: index (200)
+PASS: exact text response
+PASS: exact SVG response
+PASS: large binary streaming (204800 bytes)
+PASS: empty (200)
+PASS: encoded filename and query
+PASS: missing (404)
+PASS: traversal (403)
+PASS: encoded-traversal (403)
+PASS: double-encoding (403)
+PASS: symlink (403)
+PASS: symlink-directory (403)
+PASS: fifo (403)
+PASS: directory (403)
+PASS: malformed-escape (400)
+PASS: unsupported-method (405)
+PASS: missing-host (400)
+PASS: HEAD response metadata
+PASS: HEAD missing file
+PASS: long-uri (414)
+PASS: oversized-header (431)
+PASS: cached file invalidated after same-size edit
+PASS: live cache metrics and eviction
+PASS: 64 concurrent-request checks (8 at a time)
+PASS: graceful process shutdown
+All integration checks passed.
