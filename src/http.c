@@ -2,9 +2,7 @@
 #include <errno.h>
 #include <stdio.h>
 #include <string.h>
-#include <strings.h>
 #include <ctype.h>
-#include <sys/socket.h>
 
 const char *reason(int s) {
     switch (s) {
@@ -23,15 +21,15 @@ const char *reason(int s) {
 }
 
 // TCP may split a message across multiple receives; wait for the header end.
-int http_read(int fd, Request *req) {
+int http_read(socket_t fd, Request *req) {
     char buf[HEADER_MAX + 1];
     size_t used = 0;
     memset(req, 0, sizeof(*req));
     for (;;) {
         if (used == HEADER_MAX) return 431;
-        ssize_t n = recv(fd, buf + used, HEADER_MAX - used, 0);
-        if (n < 0 && errno == EINTR) continue;
-        if (n < 0) return (errno == EAGAIN || errno == EWOULDBLOCK) ? 408 : -1;
+        ptrdiff_t n = net_recv(fd, buf + used, HEADER_MAX - used);
+        if (n < 0 && net_interrupted()) continue;
+        if (n < 0) return net_timeout() ? 408 : -1;
         if (n == 0) return used ? 400 : -1;
         if (memchr(buf + used, '\0', (size_t)n)) return 400;
         used += (size_t)n;
@@ -88,11 +86,11 @@ int http_read(int fd, Request *req) {
 }
 
 // send() is allowed to write fewer bytes than requested.
-int send_all(int fd, const void *data, size_t length) {
+int send_all(socket_t fd, const void *data, size_t length) {
     const unsigned char *p = data;
     while (length) {
-        ssize_t n = send(fd, p, length, MSG_NOSIGNAL);
-        if (n < 0 && errno == EINTR) continue;
+        ptrdiff_t n = net_send(fd, p, length);
+        if (n < 0 && net_interrupted()) continue;
         if (n <= 0) return -1;
         p += n;
         length -= (size_t)n;
@@ -100,7 +98,7 @@ int send_all(int fd, const void *data, size_t length) {
     return 0;
 }
 
-int http_send_header(int fd, int status, const char *type, uintmax_t length) {
+int http_send_header(socket_t fd, int status, const char *type, uintmax_t length) {
     char buf[512];
     int n = snprintf(buf, sizeof(buf),
         "HTTP/1.1 %d %s\r\nContent-Type: %s\r\nContent-Length: %ju\r\n"
@@ -110,7 +108,7 @@ int http_send_header(int fd, int status, const char *type, uintmax_t length) {
     return n > 0 && (size_t)n < sizeof(buf) ? send_all(fd, buf, (size_t)n) : -1;
 }
 
-void http_error(int fd, int status, int head) {
+void http_error(socket_t fd, int status, int head) {
     char body[100];
     int n = snprintf(body, sizeof(body), "%d %s\n", status, reason(status));
     if (http_send_header(fd, status, "text/plain; charset=utf-8", (uintmax_t)n) == 0 && !head)

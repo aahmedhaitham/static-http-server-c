@@ -2,13 +2,12 @@
 #include <stdatomic.h>
 #include <stdio.h>
 #include <string.h>
-#include <unistd.h>
 #include <errno.h>
 #include <inttypes.h>
 
 static atomic_uint_fast64_t requests = 0;
 
-static void dashboard(int fd, int head) {
+static void dashboard(socket_t fd, int head) {
     size_t entries;
     uintmax_t hits, misses, evictions;
     cache_stats(&entries, &hits, &misses, &evictions);
@@ -29,22 +28,22 @@ static void dashboard(int fd, int head) {
         send_all(fd, body, (size_t)n);
 }
 
-static int read_exact(int fd, unsigned char *buf, size_t length) {
+static int read_exact(file_t fd, unsigned char *buf, size_t length) {
     while (length) {
-        ssize_t n = read(fd, buf, length);
-        if (n < 0 && errno == EINTR) continue;
+        ptrdiff_t n = file_read(fd, buf, length);
+        if (n < 0 && file_interrupted()) continue;
         if (n <= 0) return -1;
         buf += n; length -= (size_t)n;
     }
     return 0;
 }
 
-static int serve_file(int client, const char *path, int head) {
-    struct stat st;
+static int serve_file(socket_t client, const char *path, int head) {
+    FileInfo st;
     int status;
-    int file = open_static(root_fd, path, &st, &status);
-    if (file < 0) return status;
-    if (st.st_size < 0) { close(file); return 500; }
+    file_t file = open_static(root_fd, path, &st, &status);
+    if (file == BAD_FILE) return status;
+    if (st.st_size < 0) { file_close(file); return 500; }
     uintmax_t length = (uintmax_t)st.st_size;
     const char *type = mime_type(path);
     if (head) {
@@ -53,9 +52,9 @@ static int serve_file(int client, const char *path, int head) {
         // Bounded stack buffer; cache data is copied before releasing its lock.
         unsigned char data[CACHE_FILE_MAX];
         if (!cache_enabled || !cache_get(path, &st, data)) {
-            if (read_exact(file, data, (size_t)length) < 0) { close(file); return 500; }
-            struct stat after;
-            if (cache_enabled && fstat(file, &after) == 0 && same_file(&st, &after))
+            if (read_exact(file, data, (size_t)length) < 0) { file_close(file); return 500; }
+            FileInfo after;
+            if (cache_enabled && file_info(file, &after) == 0 && same_file(&st, &after))
                 cache_put(path, &st, data);
         }
         if (http_send_header(client, 200, type, length) == 0)
@@ -67,18 +66,18 @@ static int serve_file(int client, const char *path, int head) {
             uintmax_t remaining = length;
             while (remaining) {
                 size_t chunk = remaining < sizeof(buf) ? (size_t)remaining : sizeof(buf);
-                ssize_t n = read(file, buf, chunk);
-                if (n < 0 && errno == EINTR) continue;
+                ptrdiff_t n = file_read(file, buf, chunk);
+                if (n < 0 && file_interrupted()) continue;
                 if (n <= 0 || send_all(client, buf, (size_t)n) < 0) break;
                 remaining -= (uintmax_t)n;
             }
         }
     }
-    close(file);
+    file_close(file);
     return 200;
 }
 
-void serve_client(int fd) {
+void serve_client(socket_t fd) {
     Request req;
     int status = http_read(fd, &req);
     if (status < 0) return;

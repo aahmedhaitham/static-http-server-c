@@ -1,8 +1,6 @@
 #include "server.h"
 #include <errno.h>
-#include <fcntl.h>
 #include <string.h>
-#include <unistd.h>
 
 static int hex(unsigned char c) {
     if (c >= '0' && c <= '9') return c - '0';
@@ -25,6 +23,9 @@ int normalize_path(const char *target, char *path) {
             i += 2;
         }
         if (c == '\\' || c < 32 || c == 127 || c == '%') return 403;
+        #ifdef _WIN32
+        if (strchr(":*?\"<>|", c)) return 403;
+#endif
         if (c == '/' && (!n || path[n-1] == '/')) continue;
         if (n == PATH_MAX_LEN - 1) return 414;
         path[n++] = (char)c;
@@ -36,12 +37,27 @@ int normalize_path(const char *target, char *path) {
     while (*p) {
         size_t len = strcspn(p, "/");
         if ((len == 1 && p[0] == '.') || (len == 2 && p[0] == '.' && p[1] == '.')) return 403;
+#ifdef _WIN32
+        // Windows ignores trailing dots/spaces and reserves DOS device names.
+        if (p[len-1] == '.' || p[len-1] == ' ') return 403;
+        size_t name_len = strcspn(p, "./");
+        char name[5] = {0};
+        if (name_len <= 4) {
+            memcpy(name, p, name_len);
+            if (!strcasecmp(name,"CON") || !strcasecmp(name,"PRN") ||
+                !strcasecmp(name,"AUX") || !strcasecmp(name,"NUL") ||
+                (name_len == 4 && (!_strnicmp(name,"COM",3) || !_strnicmp(name,"LPT",3)) &&
+                 name[3] >= '1' && name[3] <= '9')) return 403;
+        }
+#endif
         p += len;
         if (*p) ++p;
     }
     return 200;
 }
 
+#ifndef _WIN32
+#include <fcntl.h>
 static int open_error(int e) {
     if (e == ELOOP || e == EACCES || e == EPERM || e == ENOTDIR) return 403;
     if (e == ENOENT) return 404;
@@ -50,7 +66,7 @@ static int open_error(int e) {
 
 // Walk relative to an open directory descriptor: never follow a symlink,
 // even in an intermediate path component. No check-then-open pathname race.
-int open_static(int root, const char *path, struct stat *st, int *status) {
+file_t open_static(file_t root, const char *path, FileInfo *st, int *status) {
     char copy[PATH_MAX_LEN];
     strcpy(copy, path);
     int dir = dup(root);
@@ -72,3 +88,5 @@ int open_static(int root, const char *path, struct stat *st, int *status) {
         return fd;
     }
 }
+
+#endif
