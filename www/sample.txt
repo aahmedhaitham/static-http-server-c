@@ -1,0 +1,2 @@
+Hello from a real C HTTP server!
+This file was read from the document root.

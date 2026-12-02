@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Static HTTP Server | Project 83</title><link rel="stylesheet" href="/style.css"></head>
+<body><main>
+<p class="eyebrow">SYSTEMS PROGRAMMING · IDEA 83</p>
+<h1>Static HTTP Server</h1>
+<p>A web server written from scratch in C. Every link below makes a real HTTP request to the running server.</p>
+<div class="tags"><span>TCP sockets</span><span>Thread pool</span><span>LRU cache</span><span>Safe file access</span></div>
+<h2>Try the server</h2>
+<div class="cards">
+<a href="/sample.txt" target="result"><strong>Text file</strong><small>200 OK · text/plain</small></a>
+<a href="/sample.svg" target="result"><strong>Image file</strong><small>200 OK · image/svg+xml</small></a>
+<a href="/data.json" target="result"><strong>JSON file</strong><small>200 OK · application/json</small></a>
+<a href="/not-found.txt" target="result"><strong>Missing file</strong><small>404 Not Found</small></a>
+<a href="/%2e%2e%2fetc%2fpasswd" target="result"><strong>Unsafe path</strong><small>403 Forbidden</small></a>
+<a href="/__status"><strong>Live runtime metrics</strong><small>Cache hits, misses and evictions</small></a>
+</div>
+<h2>Response preview</h2><iframe title="Actual server response" name="result" src="/sample.txt"></iframe>
+<p class="note">Use developer tools → Network to inspect response headers. Refresh a file and then visit live metrics to see cache activity.</p>
+</main></body></html>
