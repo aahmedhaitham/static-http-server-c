@@ -1,9 +1,21 @@
 name: C build and tests
 on: [push, pull_request]
 jobs:
-  test:
+  linux:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: make test
+      - run: make CC=gcc test
       - run: make sanitize
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          path-type: inherit
+          install: mingw-w64-ucrt-x86_64-gcc make
+      - name: Build and test native Windows executable
+        shell: msys2 {0}
+        run: make CC=gcc test
