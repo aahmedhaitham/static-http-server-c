@@ -10,41 +10,41 @@ This project is a simple HTTP server written in C. The main goal is to understan
 - Supports GET and HEAD requests with appropriate HTTP status codes.
 - Handles multiple clients using a fixed thread pool and a FIFO queue.
 - Includes an LRU cache for small files using a hash table and a doubly linked list.
-- Prevents directory traversal and rejects symbolic links.
+- Prevents directory traversal and rejects symbolic links and Windows reparse points.
 - Provides a browser demo with live cache statistics.
 
 ## How it works
 
 The server listens for TCP connections and adds each accepted client to a queue. A worker thread reads the HTTP request, checks the requested path, and sends the file or an error response. Small files can be cached in memory, while large files are sent in chunks.
 
-## Running the server
+## Run on Windows (no WSL required)
 
-Requirements: Linux or Ubuntu on WSL, a C compiler, Make and curl.
+Install a native MinGW-w64 GCC compiler (for example through MSYS2 UCRT64). Add the compiler's bin directory to Windows PATH and check that `gcc --version` works in Command Prompt.
 
-Install the build tools if needed:
+From the project folder in Command Prompt:
+
+```bat
+build-windows.bat
+build\httpserver.exe
+```
+
+Open http://localhost:8080/ in your browser. Press Ctrl+C to stop.
+
+To run the tests from Command Prompt:
+
+```bat
+build\unit.exe
+powershell -NoProfile -ExecutionPolicy Bypass -File tests\windows-test.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File tests\windows-benchmark.ps1
+```
+
+## Run on Linux
 
 ```bash
 sudo apt install build-essential curl
-```
-
-Build and start the server from the project directory:
-
-```bash
 make
 ./build/httpserver
 ```
-
-Open http://localhost:8080/ in your browser. Press Ctrl+C in the terminal to stop the server.
-
-The default configuration is port 8080, 4 worker threads and 16 cache entries. These values can be changed:
-
-```bash
-./build/httpserver 8080 www 4 16
-```
-
-Set the last argument to 0 to disable the cache.
-
-## Testing
 
 ```bash
 make test
@@ -52,14 +52,16 @@ make benchmark
 make sanitize
 ```
 
-The tests cover file responses, invalid requests, unsafe paths, cache eviction and concurrent clients. Measured results and the project report are in the `docs/` folder. The benchmark compares different worker counts and caching configurations.
+The default configuration is port 8080, 4 worker threads and 16 cache entries. To change these values, pass the port, document root, worker count and cache capacity in that order. For example, on Windows: `build\httpserver.exe 8081 www 4 16`. Set cache capacity to 0 to disable caching.
 
 ## Project structure
 
 - `src/` — C implementation
-- `include/` — shared header file
+- `include/` — shared interfaces and OS wrappers
 - `www/` — sample files and browser demo
 - `tests/` — unit tests, integration tests and benchmark
 - `docs/` — report and test results
 
-The server is designed for local use and supports basic HTTP/1.x requests. HTTPS, persistent connections and file uploads are outside the current scope.
+The platform layer uses Winsock, Windows synchronization and file APIs on Windows, and POSIX interfaces on Linux. The HTTP parser, thread-pool algorithm and cache logic are shared. GitHub Actions runs separate Windows and Linux build/test jobs. The recorded benchmark results are from Linux.
+
+The server supports basic HTTP/1.x requests on localhost. HTTPS, persistent connections and file uploads are outside the current scope.
