@@ -13,22 +13,12 @@
 #include <winsock2.h>
 #include <ws2tcpip.h>
 #include <windows.h>
-#include <process.h>
 typedef SOCKET socket_t;
 typedef HANDLE file_t;
-typedef SRWLOCK mutex_t;
-typedef CONDITION_VARIABLE cond_t;
-typedef HANDLE thread_t;
-typedef unsigned (__stdcall *thread_func)(void *);
-#define THREAD_RETURN unsigned __stdcall
-#define THREAD_DONE 0
-#define MUTEX_INIT SRWLOCK_INIT
-#define COND_INIT CONDITION_VARIABLE_INIT
 #define BAD_SOCKET INVALID_SOCKET
 #define BAD_FILE INVALID_HANDLE_VALUE
 #define strcasecmp _stricmp
-#define strdup _strdup
-typedef struct { int64_t st_size; uint64_t volume, index, write_time, change_time; } FileInfo;
+typedef struct { int64_t st_size; } FileInfo;
 static inline int net_start(void) { WSADATA w; return WSAStartup(MAKEWORD(2,2), &w); }
 static inline void net_stop(void) { WSACleanup(); }
 static inline void socket_close(socket_t fd) { closesocket(fd); }
@@ -42,13 +32,6 @@ static inline int set_socket_timeout(socket_t fd) {
            setsockopt(fd,SOL_SOCKET,SO_SNDTIMEO,(const char *)&ms,sizeof(ms));
 }
 static inline int set_reuse(socket_t fd) { int v=1; return setsockopt(fd,SOL_SOCKET,SO_EXCLUSIVEADDRUSE,(const char *)&v,sizeof(v)); }
-static inline void mutex_lock(mutex_t *m) { AcquireSRWLockExclusive(m); }
-static inline void mutex_unlock(mutex_t *m) { ReleaseSRWLockExclusive(m); }
-static inline void cond_wait(cond_t *c, mutex_t *m) { SleepConditionVariableSRW(c,m,INFINITE,0); }
-static inline void cond_signal(cond_t *c) { WakeConditionVariable(c); }
-static inline void cond_broadcast(cond_t *c) { WakeAllConditionVariable(c); }
-static inline int thread_start(thread_t *t, thread_func fn) { uintptr_t h=_beginthreadex(NULL,0,fn,NULL,0,NULL); *t=(HANDLE)h; return h?0:-1; }
-static inline void thread_join(thread_t t) { WaitForSingleObject(t,INFINITE); CloseHandle(t); }
 static inline void file_close(file_t f) { CloseHandle(f); }
 static inline ptrdiff_t file_read(file_t f,void *buf,size_t n) { DWORD got=0; return ReadFile(f,buf,(DWORD)n,&got,NULL)?(ptrdiff_t)got:-1; }
 static inline int file_interrupted(void) { return 0; }
@@ -57,20 +40,11 @@ static inline int file_interrupted(void) { return 0; }
 #include <sys/socket.h>
 #include <sys/time.h>
 #include <arpa/inet.h>
-#include <pthread.h>
 #include <strings.h>
 #include <unistd.h>
 typedef int socket_t;
 typedef int file_t;
-typedef pthread_mutex_t mutex_t;
-typedef pthread_cond_t cond_t;
-typedef pthread_t thread_t;
-typedef void *(*thread_func)(void *);
 typedef struct stat FileInfo;
-#define THREAD_RETURN void *
-#define THREAD_DONE NULL
-#define MUTEX_INIT PTHREAD_MUTEX_INITIALIZER
-#define COND_INIT PTHREAD_COND_INITIALIZER
 #define BAD_SOCKET (-1)
 #define BAD_FILE (-1)
 static inline int net_start(void) { return 0; }
@@ -85,13 +59,6 @@ static inline int set_socket_timeout(socket_t fd) {
     return setsockopt(fd,SOL_SOCKET,SO_RCVTIMEO,&tv,sizeof(tv)) || setsockopt(fd,SOL_SOCKET,SO_SNDTIMEO,&tv,sizeof(tv));
 }
 static inline int set_reuse(socket_t fd) { int v=1; return setsockopt(fd,SOL_SOCKET,SO_REUSEADDR,&v,sizeof(v)); }
-static inline void mutex_lock(mutex_t *m) { pthread_mutex_lock(m); }
-static inline void mutex_unlock(mutex_t *m) { pthread_mutex_unlock(m); }
-static inline void cond_wait(cond_t *c,mutex_t *m) { pthread_cond_wait(c,m); }
-static inline void cond_signal(cond_t *c) { pthread_cond_signal(c); }
-static inline void cond_broadcast(cond_t *c) { pthread_cond_broadcast(c); }
-static inline int thread_start(thread_t *t,thread_func fn) { return pthread_create(t,NULL,fn,NULL); }
-static inline void thread_join(thread_t t) { pthread_join(t,NULL); }
 static inline void file_close(file_t f) { close(f); }
 static inline ptrdiff_t file_read(file_t f,void *buf,size_t n) { return read(f,buf,n); }
 static inline int file_interrupted(void) { return errno==EINTR; }

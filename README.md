@@ -2,66 +2,54 @@
 
 Systems Programming — Project 83
 
-This project is a simple HTTP server written in C. The main goal is to understand how a web server works using TCP sockets, file handling and multithreading without relying on an existing HTTP library.
+A small HTTP server written in C using TCP sockets and file handling. It serves one client at a time from a selected directory, without an existing HTTP server library.
 
 ## Features
 
-- Serves HTML, CSS, images, text files and other static files from the `www/` directory.
-- Supports GET and HEAD requests with appropriate HTTP status codes.
-- Handles multiple clients using a fixed thread pool and a FIFO queue.
-- Includes an LRU cache for small files using a hash table and a doubly linked list.
-- Prevents directory traversal and rejects symbolic links and Windows reparse points.
-- Provides a browser demo with live cache statistics.
+- Serves HTML, CSS, images, text and other static files.
+- Supports GET and HEAD requests and HTTP status codes.
+- Validates file paths and rejects unsafe access.
+- Reads files in chunks and sends their contents to the client.
+- Includes a browser demonstration of successful and failed requests.
 
-## How it works
+## Run on Windows
 
-The server listens for TCP connections and adds each accepted client to a queue. A worker thread reads the HTTP request, checks the requested path, and sends the file or an error response. Small files can be cached in memory, while large files are sent in chunks.
+Install native MinGW-w64 GCC (for example MSYS2 UCRT64) and add its bin directory to PATH. Check that `gcc --version` works in Command Prompt.
 
-## Run on Windows (no WSL required)
-
-Install a native MinGW-w64 GCC compiler (for example through MSYS2 UCRT64). Add the compiler's bin directory to Windows PATH and check that `gcc --version` works in Command Prompt.
-
-From the project folder in Command Prompt:
+In the project directory, run:
 
 ```bat
 build-windows.bat
 build\httpserver.exe
 ```
 
-Open http://localhost:8080/ in your browser. Press Ctrl+C to stop.
+Open http://localhost:8080/ in a browser. Press Ctrl+C to stop. To change the port and document root:
 
-To run the tests from Command Prompt:
+```bat
+build\httpserver.exe 8081 www
+```
+
+Run the tests:
 
 ```bat
 build\unit.exe
 powershell -NoProfile -ExecutionPolicy Bypass -File tests\windows-test.ps1
-powershell -NoProfile -ExecutionPolicy Bypass -File tests\windows-benchmark.ps1
 ```
 
 ## Run on Linux
 
 ```bash
-sudo apt install build-essential curl
 make
 ./build/httpserver
-```
-
-```bash
 make test
-make benchmark
-make sanitize
 ```
 
-The default configuration is port 8080, 4 worker threads and 16 cache entries. To change these values, pass the port, document root, worker count and cache capacity in that order. For example, on Windows: `build\httpserver.exe 8081 www 4 16`. Set cache capacity to 0 to disable caching.
-
-## Project structure
+## Structure
 
 - `src/` — C implementation
-- `include/` — shared interfaces and OS wrappers
-- `www/` — sample files and browser demo
-- `tests/` — unit tests, integration tests and benchmark
-- `docs/` — report and test results
+- `include/` — headers and operating system wrappers
+- `www/` — sample files and browser demonstration
+- `tests/` — unit and integration tests
+- `docs/` — report and discussion guide
 
-The platform layer uses Winsock, Windows synchronization and file APIs on Windows, and POSIX interfaces on Linux. The HTTP parser, thread-pool algorithm and cache logic are shared. GitHub Actions runs separate Windows and Linux build/test jobs. The recorded benchmark results are from Linux.
-
-The server supports basic HTTP/1.x requests on localhost. HTTPS, persistent connections and file uploads are outside the current scope.
+The server is intended for local demonstrations. HTTPS, uploads, persistent connections and public deployment are outside its scope.

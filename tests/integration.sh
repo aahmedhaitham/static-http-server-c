@@ -17,7 +17,7 @@ touch "$root/empty.txt"
 dd if=/dev/urandom of="$root/large.bin" bs=1024 count=200 status=none
 port=${TEST_PORT:-$((20000 + RANDOM % 20000))}
 base="http://127.0.0.1:$port"
-./build/httpserver "$port" "$root" 4 4 >"$tmp/server.log" 2>&1 &
+./build/httpserver "$port" "$root" >"$tmp/server.log" 2>&1 &
 pid=$!
 for i in {1..50}; do
     if grep -q Listening "$tmp/server.log"; then break; fi
@@ -69,20 +69,7 @@ printf 'before' > "$root/change.txt"
 request "$base/change.txt" | grep -q before
 printf 'after!' > "$root/change.txt"
 request "$base/change.txt" | grep -q after!
-echo 'PASS: cached file invalidated after same-size edit'
-request "$base/sample.txt" >/dev/null
-request "$base/sample.txt" >/dev/null
-request "$base/__status" > "$tmp/status"
-grep -Eq 'Cache hits</dt><dd>[1-9][0-9]*' "$tmp/status"
-grep -Eq 'LRU evictions</dt><dd>[1-9][0-9]*' "$tmp/status"
-echo 'PASS: live cache metrics and eviction'
-# Run groups of eight requests concurrently, verify every response body.
-for group in {1..8}; do
-    pids=()
-    for i in {1..8}; do (request "$base/sample.txt" | cmp - "$root/sample.txt") & pids+=("$!"); done
-    for job in "${pids[@]}"; do wait "$job"; done
-done
-echo 'PASS: 64 concurrent-request checks (8 at a time)'
+echo 'PASS: updated file contents served'
 kill -TERM "$pid"; wait "$pid"; pid=""
 grep -q 'Server stopped.' "$tmp/server.log"
 echo 'PASS: graceful process shutdown'

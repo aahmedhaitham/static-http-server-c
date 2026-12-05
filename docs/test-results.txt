@@ -1,11 +1,16 @@
+make clean
+make[1]: Entering directory '/workspace/scratch/aacf488b7df0/repo-update'
+rm -rf build
+make[1]: Leaving directory '/workspace/scratch/aacf488b7df0/repo-update'
+make CFLAGS='-std=c11 -O1 -g -Wall -Wextra -Wpedantic -Werror -fsanitize=address,undefined -fno-omit-frame-pointer -fno-pie -no-pie' test
+make[1]: Entering directory '/workspace/scratch/aacf488b7df0/repo-update'
 mkdir -p build
-cc -Iinclude -D_POSIX_C_SOURCE=200809L -std=c11 -O2 -Wall -Wextra -Wpedantic -Werror -pthread src/cache.c src/http.c src/main.c src/platform.c src/security.c src/server.c src/thread_pool.c -o build/httpserver -pthread
+cc -Iinclude -D_POSIX_C_SOURCE=200809L -std=c11 -O1 -g -Wall -Wextra -Wpedantic -Werror -fsanitize=address,undefined -fno-omit-frame-pointer -fno-pie -no-pie src/http.c src/main.c src/platform.c src/security.c src/server.c -o build/httpserver 
 mkdir -p build
-cc -Iinclude -D_POSIX_C_SOURCE=200809L -std=c11 -O2 -Wall -Wextra -Wpedantic -Werror -pthread tests/unit.c src/cache.c src/security.c src/http.c src/platform.c -o build/unit -pthread
+cc -Iinclude -D_POSIX_C_SOURCE=200809L -std=c11 -O1 -g -Wall -Wextra -Wpedantic -Werror -fsanitize=address,undefined -fno-omit-frame-pointer -fno-pie -no-pie tests/unit.c src/security.c src/http.c src/platform.c -o build/unit 
 ./build/unit
 PASS: 8 path normalization cases
 PASS: 9 request parser cases
-PASS: LRU ordering, eviction, invalidation and counters
 bash tests/integration.sh
 PASS: index (200)
 PASS: exact text response
@@ -28,8 +33,7 @@ PASS: HEAD response metadata
 PASS: HEAD missing file
 PASS: long-uri (414)
 PASS: oversized-header (431)
-PASS: cached file invalidated after same-size edit
-PASS: live cache metrics and eviction
-PASS: 64 concurrent-request checks (8 at a time)
+PASS: updated file contents served
 PASS: graceful process shutdown
 All integration checks passed.
+make[1]: Leaving directory '/workspace/scratch/aacf488b7df0/repo-update'

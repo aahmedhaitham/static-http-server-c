@@ -1,21 +1,375 @@
 <!doctype html>
 <html lang="en">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Static HTTP Server | Project 83</title><link rel="stylesheet" href="/style.css"></head>
-<body><main>
-<p class="eyebrow">SYSTEMS PROGRAMMING · IDEA 83</p>
-<h1>Static HTTP Server</h1>
-<p>A web server written from scratch in C. Every link below makes a real HTTP request to the running server.</p>
-<div class="tags"><span>TCP sockets</span><span>Thread pool</span><span>LRU cache</span><span>Safe file access</span></div>
-<h2>Try the server</h2>
-<div class="cards">
-<a href="/sample.txt" target="result"><strong>Text file</strong><small>200 OK · text/plain</small></a>
-<a href="/sample.svg" target="result"><strong>Image file</strong><small>200 OK · image/svg+xml</small></a>
-<a href="/data.json" target="result"><strong>JSON file</strong><small>200 OK · application/json</small></a>
-<a href="/not-found.txt" target="result"><strong>Missing file</strong><small>404 Not Found</small></a>
-<a href="/%2e%2e%2fetc%2fpasswd" target="result"><strong>Unsafe path</strong><small>403 Forbidden</small></a>
-<a href="/__status"><strong>Live runtime metrics</strong><small>Cache hits, misses and evictions</small></a>
-</div>
-<h2>Response preview</h2><iframe title="Actual server response" name="result" src="/sample.txt"></iframe>
-<p class="note">Use developer tools → Network to inspect response headers. Refresh a file and then visit live metrics to see cache activity.</p>
-</main></body></html>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Static HTTP Server | Project 83</title>
+  <style>
+    :root {
+      --page: #f4f3ef;
+      --surface: #ffffff;
+      --ink: #242521;
+      --muted: #676963;
+      --border: #deded7;
+      --accent: #b34429;
+      --accent-light: #fbefe9;
+      --sans: "Trebuchet MS", Arial, sans-serif;
+      --mono: Consolas, "Liberation Mono", monospace;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      color: var(--ink);
+      background: var(--page);
+      font: 16px/1.55 var(--sans);
+    }
+    main {
+      width: min(1120px, calc(100% - 64px));
+      margin: 0 auto;
+      padding: 56px 0 32px;
+    }
+    header {
+      padding: 0 0 25px;
+      margin-bottom: 28px;
+      border-bottom: 1px solid var(--border);
+    }
+    h1 {
+      font-size: clamp(2.15rem, 4.8vw, 3.5rem);
+      line-height: 1.1;
+      letter-spacing: -0.035em;
+      margin: 0 0 12px;
+      font-weight: 700;
+    }
+    .intro {
+      color: var(--muted);
+      max-width: 670px;
+      margin: 0;
+      font-size: 1.04rem;
+    }
+    .layout {
+      display: grid;
+      grid-template-columns: minmax(250px, .85fr) minmax(0, 1.65fr);
+      gap: 24px;
+      align-items: start;
+    }
+    h2 {
+      font-size: 1.12rem;
+      margin: 0 0 14px;
+      line-height: 1.3;
+    }
+    .number {
+      color: var(--accent);
+      margin-right: 8px;
+      font: 0.95em var(--mono);
+    }
+    nav, section {
+      min-width: 0;
+      padding: 22px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 5px;
+    }
+    .endpoints {
+      display: grid;
+      gap: 9px;
+    }
+    .endpoint {
+      display: block;
+      padding: 13px 14px;
+      border: 1px solid var(--border);
+      border-radius: 3px;
+      text-decoration: none;
+      color: var(--ink);
+      background: var(--surface);
+      transition: border-color 120ms ease, background-color 120ms ease;
+    }
+    .endpoint:hover {
+      border-color: var(--accent);
+      background: #fcfaf8;
+    }
+    .endpoint[aria-current="true"] {
+      background: var(--accent-light);
+      border-color: var(--accent);
+      border-left-width: 3px;
+      padding-left: 12px;
+    }
+    .endpoint[aria-current="true"] strong { color: var(--accent); }
+    .endpoint strong { font-size: 1rem; font-weight: 700; }
+    .endpoint code {
+      display: block;
+      margin: 4px 0 2px;
+      color: var(--muted);
+      font: 0.81rem/1.5 var(--mono);
+      overflow-wrap: anywhere;
+    }
+    .endpoint small {
+      display: block;
+      color: var(--muted);
+      font-size: 0.78rem;
+    }
+    .panel {
+      overflow: hidden;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 3px;
+    }
+    .status {
+      border-bottom: 1px solid var(--border);
+      padding: 15px 18px;
+      font: 600 0.95rem/1.5 var(--mono);
+      overflow-wrap: anywhere;
+      color: var(--accent);
+      background: var(--accent-light);
+    }
+    .metadata {
+      display: grid;
+      grid-template-columns: max-content minmax(0, 1fr);
+      column-gap: 20px;
+      row-gap: 8px;
+      margin: 0;
+      padding: 18px;
+      font: 0.85rem/1.5 var(--mono);
+      border-bottom: 1px solid var(--border);
+    }
+    dt { color: var(--muted); }
+    dd { margin: 0; overflow-wrap: anywhere; }
+    .toolbar {
+      padding: 11px 18px;
+      border-bottom: 1px solid var(--border);
+      background: #f8f8f5;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .label { font-weight: 700; font-size: 0.85rem; }
+    .toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 0.84rem;
+      cursor: pointer;
+    }
+    .toggle input {
+      accent-color: var(--accent);
+      width: 16px;
+      height: 16px;
+      margin: 0;
+    }
+    .toggle input:disabled { cursor: not-allowed; }
+    .preview {
+      min-height: 270px;
+      padding: 20px 18px;
+      overflow: auto;
+    }
+    pre {
+      font: 0.92rem/1.7 var(--mono);
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+      margin: 0;
+    }
+    .preview img {
+      display: block;
+      max-width: 100%;
+      max-height: 420px;
+      width: auto;
+      height: auto;
+      object-fit: contain;
+    }
+    .note {
+      color: var(--muted);
+      font-size: 0.85rem;
+      margin: 14px 0 0;
+      line-height: 1.5;
+    }
+    a:focus-visible, input:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 3px;
+    }
+    @media (max-width: 720px) {
+      main { width: calc(100% - 28px); padding-top: 28px; }
+      header { padding-bottom: 20px; margin-bottom: 20px; }
+      .layout { grid-template-columns: 1fr; gap: 16px; }
+      nav, section { padding: 16px; }
+      .preview { min-height: 180px; padding: 14px; }
+      .metadata, .status, .toolbar { padding-left: 14px; padding-right: 14px; }
+    </style>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>Static HTTP Server</h1>
+      <p class="intro">Select a file to send an HTTP request.</p>
+    </header>
+
+    <div class="layout">
+      <nav aria-labelledby="files-heading">
+        <h2 id="files-heading"><span class="number">01.</span>Request a file</h2>
+        <div class="endpoints">
+          <a class="endpoint" href="/sample.txt">
+            <strong>Text file</strong>
+            <code>GET /sample.txt</code>
+            <small>Plain text</small>
+          </a>
+          <a class="endpoint" href="/sample.svg">
+            <strong>Image file</strong>
+            <code>GET /sample.svg</code>
+            <small>SVG image</small>
+          </a>
+          <a class="endpoint" href="/data.json">
+            <strong>JSON file</strong>
+            <code>GET /data.json</code>
+            <small>JSON data</small>
+          </a>
+          <a class="endpoint" href="/not-found.txt">
+            <strong>Missing file</strong>
+            <code>GET /not-found.txt</code>
+            <small>File not found</small>
+          </a>
+          <a class="endpoint" href="/%2e%2e%2fetc%2fpasswd">
+            <strong>Unsafe path</strong>
+            <code>GET /%2e%2e%2fetc%2fpasswd</code>
+            <small>Path validation</small>
+          </a>
+        </div>
+        <p class="note">All requests go to the local C server. No external services are used.</p>
+      </nav>
+
+      <section aria-labelledby="response-heading">
+        <h2 id="response-heading"><span class="number">02.</span>Server response</h2>
+        <div class="panel">
+          <div class="status" id="status" role="status">Waiting for a request...</div>
+          <dl class="metadata">
+            <dt>Content-Type</dt><dd id="content-type">—</dd>
+            <dt>Content-Length</dt><dd id="content-length">—</dd>
+          </dl>
+          <div class="toolbar">
+            <span class="label">Response preview</span>
+            <label class="toggle">
+              <input id="pretty" type="checkbox" checked disabled>
+              Pretty-print JSON
+            </label>
+          </div>
+          <div class="preview" id="preview" aria-busy="false">
+            <pre>Choose a file to view its contents.</pre>
+          </div>
+        </div>
+        <p class="note">The status, headers and body above come from the actual HTTP response. Use your browser's Network tab to inspect the request in more detail.</p>
+      </section>
+    </div>
+
+
+    <noscript><p>JavaScript is disabled. The file links still open their original URLs directly.</p></noscript>
+  </main>
+
+  <script>
+    const links = document.querySelectorAll(".endpoint");
+    const statusLine = document.getElementById("status");
+    const typeField = document.getElementById("content-type");
+    const lengthField = document.getElementById("content-length");
+    const preview = document.getElementById("preview");
+    const pretty = document.getElementById("pretty");
+
+    let rawText = "";
+    let parsedJSON;
+    let isJSON = false;
+    let imageURL = null;
+    let activeRequest = null;
+
+    function showText(text) {
+      const pre = document.createElement("pre");
+      pre.textContent = text;
+      preview.replaceChildren(pre);
+    }
+
+    function renderText() {
+      showText(isJSON && pretty.checked
+        ? JSON.stringify(parsedJSON, null, 2)
+        : rawText);
+    }
+
+    function clearImage() {
+      if (imageURL) {
+        URL.revokeObjectURL(imageURL);
+        imageURL = null;
+      }
+    }
+
+    pretty.addEventListener("change", renderText);
+
+    async function requestFile(path, selectedLink) {
+      if (activeRequest) activeRequest.abort();
+      const controller = new AbortController();
+      activeRequest = controller;
+
+      clearImage();
+      isJSON = false;
+      pretty.disabled = true;
+      typeField.textContent = "—";
+      lengthField.textContent = "—";
+      preview.setAttribute("aria-busy", "true");
+      statusLine.textContent = "GET " + path + " -> waiting...";
+      showText("Loading response...");
+
+      links.forEach(link => link.removeAttribute("aria-current"));
+      selectedLink.setAttribute("aria-current", "true");
+
+      try {
+        const response = await fetch(path, { signal: controller.signal });
+        if (activeRequest !== controller) return;
+
+        const contentType = response.headers.get("Content-Type") || "";
+        statusLine.textContent = "GET " + path + " -> " +
+          response.status + (response.statusText ? " " + response.statusText : "");
+        typeField.textContent = contentType || "—";
+        lengthField.textContent = response.headers.get("Content-Length") || "—";
+
+        if (contentType.toLowerCase().startsWith("image/") && response.ok) {
+          const blob = await response.blob();
+          if (activeRequest !== controller) return;
+          imageURL = URL.createObjectURL(blob);
+          const image = document.createElement("img");
+          image.src = imageURL;
+          image.alt = "Image returned by " + path;
+          preview.replaceChildren(image);
+        } else {
+          const text = await response.text();
+          if (activeRequest !== controller) return;
+          rawText = text;
+          if (contentType.toLowerCase().includes("json")) {
+            try {
+              parsedJSON = JSON.parse(rawText);
+              isJSON = true;
+            } catch {
+              isJSON = false;
+            }
+          }
+          pretty.disabled = !isJSON;
+          renderText();
+        }
+      } catch (error) {
+        if (error.name === "AbortError" || activeRequest !== controller) return;
+        statusLine.textContent = "GET " + path + " -> request failed";
+        showText("Could not read a response. Check that the C server is running.");
+      } finally {
+        if (activeRequest === controller) {
+          preview.setAttribute("aria-busy", "false");
+        }
+      }
+    }
+
+    links.forEach(link => {
+      link.addEventListener("click", event => {
+        if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey ||
+            event.button !== 0) return;
+        event.preventDefault();
+        requestFile(link.getAttribute("href"), link);
+      });
+    });
+
+    requestFile(links[0].getAttribute("href"), links[0]);
+  </script>
+</body>
+</html>

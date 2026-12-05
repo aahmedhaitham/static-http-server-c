@@ -1,0 +1,28 @@
+Windows verification — 2 December 2026
+
+Observed output from team's local Windows laptop, transcribed from the supplied terminal screenshot:
+Built build\httpserver.exe and build\unit.exe
+PASS: 12 path normalization cases
+PASS: 9 request parser cases
+PASS: server started
+PASS: index (200)
+PASS: exact text response
+PASS: exact large binary response
+PASS: empty file (200)
+PASS: encoded filename and query (200)
+PASS: missing file (404)
+PASS: traversal (403)
+PASS: encoded traversal (403)
+PASS: double encoding (403)
+PASS: alternate data stream (403)
+PASS: DOS device name (403)
+PASS: directory (403)
+PASS: unsupported method (405)
+PASS: missing host (400)
+PASS: HEAD MIME
+PASS: initial file read
+PASS: updated file contents
+All Windows integration checks passed.
+Listening on http://127.0.0.1:8080 | root=www
+[request] 200 OK
+[request] 200 OK

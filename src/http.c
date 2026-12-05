@@ -15,7 +15,6 @@ const char *reason(int s) {
         case 414: return "URI Too Long";
         case 431: return "Request Header Fields Too Large";
         case 500: return "Internal Server Error";
-        case 503: return "Service Unavailable";
         default: return "Error";
     }
 }

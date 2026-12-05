@@ -22,7 +22,7 @@ try {
     $base = "http://127.0.0.1:$port"
     $log = Join-Path $root 'server.log'
     $errlog = Join-Path $root 'errors.log'
-    $proc = Start-Process -FilePath (Join-Path $project 'build\httpserver.exe') -ArgumentList @($port, ('"' + $root + '"'), 4, 4) -RedirectStandardOutput $log -RedirectStandardError $errlog -PassThru -WindowStyle Hidden
+    $proc = Start-Process -FilePath (Join-Path $project 'build\httpserver.exe') -ArgumentList @($port, ('"' + $root + '"')) -RedirectStandardOutput $log -RedirectStandardError $errlog -PassThru -WindowStyle Hidden
     for ($i=0; $i -lt 50; $i++) {
         if ($proc.HasExited) { throw (Get-Content $errlog -Raw) }
         if ((Test-Path $log) -and (Get-Content $log -Raw) -match 'Listening') { break }
@@ -55,24 +55,9 @@ try {
     Assert (($head -join "`n") -match 'Content-Type: image/svg\+xml') 'HEAD MIME'
     $changed = Join-Path $root 'change.txt'
     [IO.File]::WriteAllText($changed,'before')
-    Assert ((& $curl --noproxy 127.0.0.1 -fsS "$base/change.txt") -eq 'before') 'initial cache read'
+    Assert ((& $curl --noproxy 127.0.0.1 -fsS "$base/change.txt") -eq 'before') 'initial file read'
     [IO.File]::WriteAllText($changed,'after!')
-    Assert ((& $curl --noproxy 127.0.0.1 -fsS "$base/change.txt") -eq 'after!') 'cache invalidation'
-    Add-Type -AssemblyName System.Net.Http
-    $client = New-Object System.Net.Http.HttpClient
-    try {
-        $expected = [IO.File]::ReadAllText((Join-Path $root 'sample.txt'))
-        for ($group=0; $group -lt 8; $group++) {
-            $tasks = @(1..8 | ForEach-Object { $client.GetStringAsync("$base/sample.txt") })
-            foreach ($task in $tasks) {
-                if ($task.GetAwaiter().GetResult() -cne $expected) { throw 'Concurrent body mismatch' }
-            }
-        }
-        Write-Host 'PASS: 64 concurrent requests'
-    } finally { $client.Dispose() }
-    $metrics = & $curl --noproxy 127.0.0.1 -fsS "$base/__status"
-    Assert (($metrics -join '') -match 'Cache hits</dt><dd>[1-9]') 'live cache hits'
-    Assert (($metrics -join '') -match 'LRU evictions</dt><dd>[1-9]') 'live LRU evictions'
+    Assert ((& $curl --noproxy 127.0.0.1 -fsS "$base/change.txt") -eq 'after!') 'updated file contents'
     Write-Host 'All Windows integration checks passed.'
 } finally {
     if ($proc -and -not $proc.HasExited) { Stop-Process -Id $proc.Id -Force; $proc.WaitForExit() }

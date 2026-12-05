@@ -24,14 +24,8 @@ file_t open_root(const char *root) {
 }
 int file_info(file_t file,FileInfo *info) {
     BY_HANDLE_FILE_INFORMATION st;
-    FILE_BASIC_INFO basic;
-    if(!GetFileInformationByHandle(file,&st) ||
-        !GetFileInformationByHandleEx(file,FileBasicInfo,&basic,sizeof(basic)))return -1;
+    if(!GetFileInformationByHandle(file,&st))return -1;
     info->st_size=(int64_t)(((uint64_t)st.nFileSizeHigh<<32)|st.nFileSizeLow);
-    info->volume=st.dwVolumeSerialNumber;
-    info->index=((uint64_t)st.nFileIndexHigh<<32)|st.nFileIndexLow;
-    info->write_time=(uint64_t)basic.LastWriteTime.QuadPart;
-    info->change_time=(uint64_t)basic.ChangeTime.QuadPart;
     return 0;
 }
 static int open_status(DWORD err) {

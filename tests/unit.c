@@ -74,26 +74,6 @@ int main(void) {
     request_case("GET / HTTP/1.0\r\n", 400, 0);
     puts("PASS: 9 request parser cases");
 
-    FileInfo st = {0}; st.st_size = 1;
-    unsigned char a[] = "a", b[] = "b", c[] = "c", out[1];
-    cache_init(2);
-    cache_put("a", &st, a); cache_put("b", &st, b);
-    assert(cache_get("a", &st, out) && out[0] == 'a'); // a becomes most recent.
-    cache_put("c", &st, c); // b must be evicted.
-    assert(!cache_get("b", &st, out));
-    assert(cache_get("a", &st, out) && out[0] == 'a');
-    assert(cache_get("c", &st, out) && out[0] == 'c');
-#ifdef _WIN32
-    st.write_time=1;
-#else
-    st.st_mtim.tv_nsec=1;
-#endif
-    assert(!cache_get("a", &st, out)); // File changed: invalidate.
-    size_t entries; uintmax_t hits, misses, evictions;
-    cache_stats(&entries, &hits, &misses, &evictions);
-    assert(entries == 1 && hits == 3 && misses == 2 && evictions == 1);
-    cache_destroy();
-    puts("PASS: LRU ordering, eviction, invalidation and counters");
     net_stop();
     return 0;
 }
