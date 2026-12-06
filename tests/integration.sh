@@ -61,6 +61,9 @@ grep -qi "^Content-Length: $(wc -c < "$root/sample.svg")" "$tmp/headers"
 echo 'PASS: HEAD response metadata'
 request -I "$base/missing.txt" | grep -q '404 Not Found'
 echo 'PASS: HEAD missing file'
+grep -Fxq '[HEAD] 404 Not Found' "$tmp/server.log"
+grep -Fxq '[GET] 200 OK' "$tmp/server.log"
+echo 'PASS: request method logging'
 long=$(printf 'x%.0s' {1..1100})
 status 414 long-uri "$base/$long"
 long=$(printf 'x%.0s' {1..8500})

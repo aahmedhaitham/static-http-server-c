@@ -72,7 +72,9 @@ int main(void) {
     request_case("GET / HTTP/1.1\r\nHost: x\r\nTransfer-Encoding: chunked\r\n\r\n", 400, 0);
     request_case("GET / HTTP/2\r\n\r\n", 400, 0);
     request_case("GET / HTTP/1.0\r\n", 400, 0);
-    puts("PASS: 9 request parser cases");
+    request_case("GET / HTTP/1.1\r\nhost: localhost\r\nContent-Length: 0\r\n\r\n", 200, 0);
+    request_case("HEAD / HTTP/1.1\r\nHost: localhost\r\nContent-Length: 1\r\n\r\n", 400, 1);
+    puts("PASS: 11 request parser cases");
 
     net_stop();
     return 0;
