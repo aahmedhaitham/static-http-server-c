@@ -17,3 +17,13 @@ GET returns headers and body; HEAD returns the same metadata without a body. A m
 ## Windows demonstration
 
 Build with build-windows.bat, run build\httpserver.exe and open http://localhost:8080/. Try the text, SVG, JSON, missing file and unsafe path links. Run build\unit.exe and the PowerShell integration test.
+
+From the project directory, use these commands to rebuild and verify the server:
+
+```powershell
+.\build-windows.bat
+.\build\unit.exe
+powershell -NoProfile -ExecutionPolicy Bypass -File tests\windows-test.ps1
+```
+
+The unit tests validate URL paths and HTTP parsing. The integration test starts its own server and checks the actual HTTP responses. The Windows verification file records an earlier run, not the results of a new run.
