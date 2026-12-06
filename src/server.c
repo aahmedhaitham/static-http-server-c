@@ -34,6 +34,7 @@ void serve_client(socket_t fd) {
     Request req;
     int status = http_read(fd, &req);
     if (status < 0) return;
+    const int parsed = status == 200;
     char path[PATH_MAX_LEN];
     if (status == 200) {
         status = normalize_path(req.target, path);
@@ -43,5 +44,6 @@ void serve_client(socket_t fd) {
     }
     if (status != 200) http_error(fd, status, req.head);
     // Log response selected, not proof that the client received all bytes.
-    fprintf(stderr, "[request] %d %s\n", status, reason(status));
+    fprintf(stderr, "[%s] %d %s\n",
+            parsed ? (req.head ? "HEAD" : "GET") : "request", status, reason(status));
 }

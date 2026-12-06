@@ -7,7 +7,7 @@
 #define PATH_MAX_LEN 1024
 
 typedef struct {
-    int head;
+    int head; // Set for HEAD requests, which return headers without a body.
     char target[PATH_MAX_LEN];
 } Request;
 
