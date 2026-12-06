@@ -52,4 +52,3 @@ make test
 - `tests/` — unit and integration tests
 - `docs/` — report and discussion guide
 
-The server is intended for local demonstrations. HTTPS, uploads, persistent connections and public deployment are outside its scope.
