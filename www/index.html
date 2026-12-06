@@ -122,6 +122,7 @@
       color: var(--accent);
       background: var(--accent-light);
     }
+    .status[data-success="true"] { color: #245b3e; background: #edf5ef; }
     .metadata {
       display: grid;
       grid-template-columns: max-content minmax(0, 1fr);
@@ -195,6 +196,7 @@
       nav, section { padding: 16px; }
       .preview { min-height: 180px; padding: 14px; }
       .metadata, .status, .toolbar { padding-left: 14px; padding-right: 14px; }
+    }
     </style>
 </head>
 <body>
@@ -310,6 +312,7 @@
       typeField.textContent = "—";
       lengthField.textContent = "—";
       preview.setAttribute("aria-busy", "true");
+      statusLine.removeAttribute("data-success");
       statusLine.textContent = "GET " + path + " -> waiting...";
       showText("Loading response...");
 
@@ -323,6 +326,7 @@
         const contentType = response.headers.get("Content-Type") || "";
         statusLine.textContent = "GET " + path + " -> " +
           response.status + (response.statusText ? " " + response.statusText : "");
+        statusLine.dataset.success = String(response.ok);
         typeField.textContent = contentType || "—";
         lengthField.textContent = response.headers.get("Content-Length") || "—";
 
@@ -351,6 +355,7 @@
         }
       } catch (error) {
         if (error.name === "AbortError" || activeRequest !== controller) return;
+        statusLine.removeAttribute("data-success");
         statusLine.textContent = "GET " + path + " -> request failed";
         showText("Could not read a response. Check that the C server is running.");
       } finally {
