@@ -2,8 +2,8 @@ CC ?= gcc
 CPPFLAGS += -Iinclude
 CFLAGS ?= -std=c11 -O2 -Wall -Wextra -Wpedantic -Werror
 SOURCES := $(wildcard src/*.c)
-UNIT_SOURCES := tests/unit.c src/security.c src/http.c src/platform.c
-HEADERS := include/server.h include/platform.h
+UNIT_SOURCES := tests/unit.c src/security.c src/http.c src/platform.c src/cache.c
+HEADERS := include/server.h include/platform.h include/cache.h
 
 ifeq ($(OS),Windows_NT)
 EXE := .exe

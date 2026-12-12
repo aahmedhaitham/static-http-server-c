@@ -1,4 +1,5 @@
 #include "server.h"
+#include "cache.h"
 #include <assert.h>
 #include <stdio.h>
 #include <string.h>
@@ -43,6 +44,41 @@ static void request_case(const char *input, int result, int head) {
     assert(req.head == head);
     socket_close(sockets[0]); socket_close(sockets[1]);
 }
+static void test_cache(void) {
+    CacheStamp stamp = {{3, 1, 2, 3, 4, 5, 6}};
+    const unsigned char bytes[] = {1, 0, 255};
+    cache_clear();
+    assert(cache_get("a", &stamp) == NULL);
+    cache_put("a", &stamp, bytes, sizeof(bytes));
+    cache_put("i", &stamp, bytes, sizeof(bytes)); /* Same hash bucket as a */
+    cache_put("b", &stamp, bytes, sizeof(bytes));
+    cache_put("c", &stamp, bytes, sizeof(bytes));
+    const unsigned char *hit = cache_get("a", &stamp);
+    assert(hit && memcmp(hit, bytes, sizeof(bytes)) == 0);
+    cache_put("d", &stamp, bytes, sizeof(bytes));
+    assert(cache_get("i", &stamp) == NULL); /* i is least recently used */
+    assert(cache_get("a", &stamp) != NULL);
+    assert(cache_get("b", &stamp) != NULL);
+    assert(cache_get("c", &stamp) != NULL);
+    assert(cache_get("d", &stamp) != NULL);
+    CacheStamp changed = stamp;
+    changed.value[3]++;
+    assert(cache_get("a", &changed) == NULL);
+    assert(cache_get("a", &stamp) == NULL); /* Stale entry was removed */
+    cache_put("a", &changed, bytes, sizeof(bytes));
+    cache_forget("a");
+    assert(cache_get("a", &changed) == NULL);
+    CacheStamp empty = {{0}};
+    cache_put("empty", &empty, bytes, 0);
+    assert(cache_get("empty", &empty) != NULL);
+    CacheStamp large = {{CACHE_MAX_FILE + 1}};
+    cache_put("large", &large, bytes, CACHE_MAX_FILE + 1);
+    assert(cache_get("large", &large) == NULL);
+    cache_clear();
+    assert(cache_get("b", &stamp) == NULL);
+    puts("PASS: LRU cache lookup, collision, binary data, eviction, invalidation and limits");
+}
+
 int main(void) {
     assert(net_start()==0);
     path_case("/", 200, "index.html");
@@ -76,6 +112,7 @@ int main(void) {
     request_case("HEAD / HTTP/1.1\r\nHost: localhost\r\nContent-Length: 1\r\n\r\n", 400, 1);
     puts("PASS: 11 request parser cases");
 
+    test_cache();
     net_stop();
     return 0;
 }

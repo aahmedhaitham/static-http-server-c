@@ -58,6 +58,31 @@ try {
     Assert ((& $curl --noproxy 127.0.0.1 -fsS "$base/change.txt") -eq 'before') 'initial file read'
     [IO.File]::WriteAllText($changed,'after!')
     Assert ((& $curl --noproxy 127.0.0.1 -fsS "$base/change.txt") -eq 'after!') 'updated file contents'
+    foreach ($name in @('a','b','c','d','e')) {
+        [IO.File]::WriteAllText((Join-Path $root "lru-$name.txt"), "cache-$name")
+    }
+    foreach ($name in @('a','b','c','d','a')) {
+        Assert ((& $curl --noproxy 127.0.0.1 -fsS "$base/lru-$name.txt") -eq "cache-$name") "LRU body $name"
+    }
+    & $curl --noproxy 127.0.0.1 -fsSI "$base/lru-b.txt" | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw 'HEAD failed' }
+    Assert ((& $curl --noproxy 127.0.0.1 -fsS "$base/lru-e.txt") -eq 'cache-e') 'fifth cache file'
+    Assert ((& $curl --noproxy 127.0.0.1 -fsS "$base/lru-b.txt") -eq 'cache-b') 'evicted file served again'
+    $cacheLog = Get-Content $errlog
+    Assert ($cacheLog -contains '[cache] HIT lru-a.txt') 'cache hit'
+    Assert ($cacheLog -contains '[cache] EVICT lru-b.txt') 'least recently used eviction'
+    Assert (@($cacheLog | Where-Object { $_ -ceq '[cache] MISS lru-b.txt' }).Count -eq 2) 'evicted file is a cache miss'
+    Assert ($cacheLog -contains '[cache] BYPASS large.bin') 'large files bypass cache'
+    $sameSize = Join-Path $root 'lru-change.txt'
+    [IO.File]::WriteAllText($sameSize, 'old!')
+    Assert ((& $curl --noproxy 127.0.0.1 -fsS "$base/lru-change.txt") -eq 'old!') 'initial cached contents'
+    [IO.File]::WriteAllText($sameSize, 'new!')
+    # Explicit timestamp change also works on filesystems with coarse timestamps.
+    [IO.File]::SetLastWriteTimeUtc($sameSize, [DateTime]::UtcNow.AddSeconds(5))
+    Assert ((& $curl --noproxy 127.0.0.1 -fsS "$base/lru-change.txt") -eq 'new!') 'same-size file modification'
+    Assert ((Get-Content $errlog) -contains '[cache] INVALIDATE lru-change.txt') 'stale cache invalidation'
+    Remove-Item -LiteralPath $sameSize
+    Status 404 '/lru-change.txt' 'deleted cached file'
     Write-Host 'All Windows integration checks passed.'
 } finally {
     if ($proc -and -not $proc.HasExited) { Stop-Process -Id $proc.Id -Force; $proc.WaitForExit() }

@@ -73,6 +73,26 @@ request "$base/change.txt" | grep -q before
 printf 'after!' > "$root/change.txt"
 request "$base/change.txt" | grep -q after!
 echo 'PASS: updated file contents served'
+# Four small files fill the cache; a hit makes A recent, so B is evicted.
+for name in a b c d e; do printf 'cache-%s' "$name" > "$root/lru-$name.txt"; done
+for name in a b c d; do request "$base/lru-$name.txt" | cmp - "$root/lru-$name.txt"; done
+request "$base/lru-a.txt" | cmp - "$root/lru-a.txt"
+request -I "$base/lru-b.txt" >/dev/null
+request "$base/lru-e.txt" | cmp - "$root/lru-e.txt"
+request "$base/lru-b.txt" | cmp - "$root/lru-b.txt"
+grep -Fxq '[cache] HIT lru-a.txt' "$tmp/server.log"
+grep -Fxq '[cache] EVICT lru-b.txt' "$tmp/server.log"
+[[ $(grep -Fxc '[cache] MISS lru-b.txt' "$tmp/server.log") == 2 ]]
+grep -Fxq '[cache] BYPASS large.bin' "$tmp/server.log"
+echo 'PASS: real LRU hit, least-recently-used eviction, HEAD and large-file bypass'
+printf 'old!' > "$root/lru-change.txt"
+request "$base/lru-change.txt" | grep -qx 'old!'
+printf 'new!' > "$root/lru-change.txt"
+request "$base/lru-change.txt" | grep -qx 'new!'
+grep -Fxq '[cache] INVALIDATE lru-change.txt' "$tmp/server.log"
+rm "$root/lru-change.txt"
+status 404 cache-deletion "$base/lru-change.txt"
+echo 'PASS: same-size file modification and deletion invalidate cached data'
 kill -TERM "$pid"; wait "$pid"; pid=""
 grep -q 'Server stopped.' "$tmp/server.log"
 echo 'PASS: graceful process shutdown'
