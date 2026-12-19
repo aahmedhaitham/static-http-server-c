@@ -69,9 +69,11 @@ try {
     Assert ((& $curl --noproxy 127.0.0.1 -fsS "$base/lru-e.txt") -eq 'cache-e') 'fifth cache file'
     Assert ((& $curl --noproxy 127.0.0.1 -fsS "$base/lru-b.txt") -eq 'cache-b') 'evicted file served again'
     $cacheLog = Get-Content $errlog
-    Assert ($cacheLog -contains '[cache] HIT lru-a.txt') 'cache hit'
+    Assert (@($cacheLog | Where-Object { $_ -cmatch '^\[cache\] HIT lru-a\.txt \| ready: [0-9]+\.[0-9]{3} ms$' }).Count -eq 1) 'cache hit'
+    Assert (@($cacheLog | Where-Object { $_ -cmatch '^\[GET\] 200 OK \| lru-a\.txt \| ready: [0-9]+\.[0-9]{3} ms$' }).Count -eq 1) 'first file read shows timing'
+    Assert (@($cacheLog | Where-Object { $_.StartsWith('[cache] MISS ') }).Count -eq 0) 'no MISS label'
     Assert ($cacheLog -contains '[cache] EVICT lru-b.txt') 'least recently used eviction'
-    Assert (@($cacheLog | Where-Object { $_ -ceq '[cache] MISS lru-b.txt' }).Count -eq 2) 'evicted file is a cache miss'
+    Assert (@($cacheLog | Where-Object { $_ -cmatch '^\[GET\] 200 OK \| lru-b\.txt \| ready: [0-9]+\.[0-9]{3} ms$' }).Count -eq 2) 'evicted file is a cache miss'
     Assert ($cacheLog -contains '[cache] BYPASS large.bin') 'large files bypass cache'
     $sameSize = Join-Path $root 'lru-change.txt'
     [IO.File]::WriteAllText($sameSize, 'old!')

@@ -12,7 +12,7 @@ File freshness is checked on each request; the Windows signature includes volume
 
 ## Windows demonstration
 
-Stop the existing server, rebuild with `build-windows.bat`, then run `build\httpserver.exe` and open `http://localhost:8080/`. Click Text file twice. The terminal shows `[cache] MISS sample.txt` then `[cache] HIT sample.txt` (if the file is not already cached). The browser response stays the same. Edit and save the file in VS Code; the next GET should log INVALIDATE and MISS, and return the new contents. For a deterministic eviction demonstration, use the integration tests: fill the cache with A, B, C, D, hit A, then request E; B is evicted, not A. Request B again to see another miss. The browser does not need to expose a special cache endpoint.
+Stop the existing server, rebuild with `build-windows.bat`, then run `build\httpserver.exe` and open `http://localhost:8080/`. Click Text file twice. The terminal shows `[GET] 200 OK | sample.txt | ready: ... ms` then `[cache] HIT sample.txt | ready: ... ms` (if the file is not already cached). The browser response stays the same. Edit and save the file in VS Code; the next GET should log INVALIDATE and a timed file read, and return the new contents. For a deterministic eviction demonstration, use the integration tests: fill the cache with A, B, C, D, hit A, then request E; B is evicted, not A. Request B again to see another timed file read (a cache miss). The browser does not need to expose a special cache endpoint.
 
 ## Testing
 

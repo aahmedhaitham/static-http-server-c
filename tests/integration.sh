@@ -80,9 +80,11 @@ request "$base/lru-a.txt" | cmp - "$root/lru-a.txt"
 request -I "$base/lru-b.txt" >/dev/null
 request "$base/lru-e.txt" | cmp - "$root/lru-e.txt"
 request "$base/lru-b.txt" | cmp - "$root/lru-b.txt"
-grep -Fxq '[cache] HIT lru-a.txt' "$tmp/server.log"
+grep -Eq '^\[cache\] HIT lru-a\.txt \| ready: [0-9]+\.[0-9]{3} ms$' "$tmp/server.log"
+grep -Eq '^\[GET\] 200 OK \| lru-a\.txt \| ready: [0-9]+\.[0-9]{3} ms$' "$tmp/server.log"
+if grep -Fq '[cache] MISS ' "$tmp/server.log"; then echo "FAIL: unexpected MISS label"; exit 1; fi
 grep -Fxq '[cache] EVICT lru-b.txt' "$tmp/server.log"
-[[ $(grep -Fxc '[cache] MISS lru-b.txt' "$tmp/server.log") == 2 ]]
+[[ $(grep -Ec '^\[GET\] 200 OK \| lru-b\.txt \| ready: [0-9]+\.[0-9]{3} ms$' "$tmp/server.log") == 2 ]]
 grep -Fxq '[cache] BYPASS large.bin' "$tmp/server.log"
 echo 'PASS: real LRU hit, least-recently-used eviction, HEAD and large-file bypass'
 printf 'old!' > "$root/lru-change.txt"
