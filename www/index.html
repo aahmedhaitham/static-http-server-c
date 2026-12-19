@@ -1,380 +1,303 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Static HTTP Server | Project 83</title>
-  <style>
-    :root {
-      --page: #f4f3ef;
-      --surface: #ffffff;
-      --ink: #242521;
-      --muted: #676963;
-      --border: #deded7;
-      --accent: #b34429;
-      --accent-light: #fbefe9;
-      --sans: "Trebuchet MS", Arial, sans-serif;
-      --mono: Consolas, "Liberation Mono", monospace;
-    }
-    * { box-sizing: border-box; }
-    body {
-      margin: 0;
-      min-height: 100vh;
-      color: var(--ink);
-      background: var(--page);
-      font: 16px/1.55 var(--sans);
-    }
-    main {
-      width: min(1120px, calc(100% - 64px));
-      margin: 0 auto;
-      padding: 56px 0 32px;
-    }
-    header {
-      padding: 0 0 25px;
-      margin-bottom: 28px;
-      border-bottom: 1px solid var(--border);
-    }
-    h1 {
-      font-size: clamp(2.15rem, 4.8vw, 3.5rem);
-      line-height: 1.1;
-      letter-spacing: -0.035em;
-      margin: 0 0 12px;
-      font-weight: 700;
-    }
-    .intro {
-      color: var(--muted);
-      max-width: 670px;
-      margin: 0;
-      font-size: 1.04rem;
-    }
-    .layout {
-      display: grid;
-      grid-template-columns: minmax(250px, .85fr) minmax(0, 1.65fr);
-      gap: 24px;
-      align-items: start;
-    }
-    h2 {
-      font-size: 1.12rem;
-      margin: 0 0 14px;
-      line-height: 1.3;
-    }
-    .number {
-      color: var(--accent);
-      margin-right: 8px;
-      font: 0.95em var(--mono);
-    }
-    nav, section {
-      min-width: 0;
-      padding: 22px;
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 5px;
-    }
-    .endpoints {
-      display: grid;
-      gap: 9px;
-    }
-    .endpoint {
-      display: block;
-      padding: 13px 14px;
-      border: 1px solid var(--border);
-      border-radius: 3px;
-      text-decoration: none;
-      color: var(--ink);
-      background: var(--surface);
-      transition: border-color 120ms ease, background-color 120ms ease;
-    }
-    .endpoint:hover {
-      border-color: var(--accent);
-      background: #fcfaf8;
-    }
-    .endpoint[aria-current="true"] {
-      background: var(--accent-light);
-      border-color: var(--accent);
-      border-left-width: 3px;
-      padding-left: 12px;
-    }
-    .endpoint[aria-current="true"] strong { color: var(--accent); }
-    .endpoint strong { font-size: 1rem; font-weight: 700; }
-    .endpoint code {
-      display: block;
-      margin: 4px 0 2px;
-      color: var(--muted);
-      font: 0.81rem/1.5 var(--mono);
-      overflow-wrap: anywhere;
-    }
-    .endpoint small {
-      display: block;
-      color: var(--muted);
-      font-size: 0.78rem;
-    }
-    .panel {
-      overflow: hidden;
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 3px;
-    }
-    .status {
-      border-bottom: 1px solid var(--border);
-      padding: 15px 18px;
-      font: 600 0.95rem/1.5 var(--mono);
-      overflow-wrap: anywhere;
-      color: var(--accent);
-      background: var(--accent-light);
-    }
-    .status[data-success="true"] { color: #245b3e; background: #edf5ef; }
-    .metadata {
-      display: grid;
-      grid-template-columns: max-content minmax(0, 1fr);
-      column-gap: 20px;
-      row-gap: 8px;
-      margin: 0;
-      padding: 18px;
-      font: 0.85rem/1.5 var(--mono);
-      border-bottom: 1px solid var(--border);
-    }
-    dt { color: var(--muted); }
-    dd { margin: 0; overflow-wrap: anywhere; }
-    .toolbar {
-      padding: 11px 18px;
-      border-bottom: 1px solid var(--border);
-      background: #f8f8f5;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 10px;
-      flex-wrap: wrap;
-    }
-    .label { font-weight: 700; font-size: 0.85rem; }
-    .toggle {
-      display: inline-flex;
-      align-items: center;
-      gap: 7px;
-      font-size: 0.84rem;
-      cursor: pointer;
-    }
-    .toggle input {
-      accent-color: var(--accent);
-      width: 16px;
-      height: 16px;
-      margin: 0;
-    }
-    .toggle input:disabled { cursor: not-allowed; }
-    .preview {
-      min-height: 270px;
-      padding: 20px 18px;
-      overflow: auto;
-    }
-    pre {
-      font: 0.92rem/1.7 var(--mono);
-      white-space: pre-wrap;
-      overflow-wrap: anywhere;
-      margin: 0;
-    }
-    .preview img {
-      display: block;
-      max-width: 100%;
-      max-height: 420px;
-      width: auto;
-      height: auto;
-      object-fit: contain;
-    }
-    .note {
-      color: var(--muted);
-      font-size: 0.85rem;
-      margin: 14px 0 0;
-      line-height: 1.5;
-    }
-    a:focus-visible, input:focus-visible {
-      outline: 2px solid var(--accent);
-      outline-offset: 3px;
-    }
-    @media (max-width: 720px) {
-      main { width: calc(100% - 28px); padding-top: 28px; }
-      header { padding-bottom: 20px; margin-bottom: 20px; }
-      .layout { grid-template-columns: 1fr; gap: 16px; }
-      nav, section { padding: 16px; }
-      .preview { min-height: 180px; padding: 14px; }
-      .metadata, .status, .toolbar { padding-left: 14px; padding-right: 14px; }
-    }
-    </style>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Static HTTP Server | Project 83</title>
+<link rel="icon" href="data:,">
+<style>
+  :root{
+    --indigo:#2340c0; --shade:#15267f; --cream:#fff3db;
+    --yellow:#f58a45; --yellow-d:#bf5a22;
+    --ink:#14275a; --muted:#7b6f55; --line:#ead9b0; --soft:#f7e8c8;
+    --ok:#0f7a55; --okbg:#d6efe0; --warn:#b4501a; --warnbg:#ffdcbc; --err:#c62828; --errbg:#fbdcd8;
+    --serif:Georgia,"Times New Roman",serif;
+    --mono:ui-monospace,"Cascadia Code",Consolas,monospace;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0;min-height:100vh;color:#fff;
+    font:16px/1.5 "Segoe UI",system-ui,sans-serif;
+    background:var(--indigo);
+  }
+
+  /* background: dot grid + line-art browser and server */
+  body::before{content:"";position:fixed;inset:0;z-index:0;pointer-events:none;
+    background:radial-gradient(rgba(255,255,255,.14) 1.5px,transparent 1.8px) 0 0/30px 30px,
+               linear-gradient(180deg,rgba(255,255,255,.05),rgba(0,0,0,.2))}
+  .deco{position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden}
+  .art{position:absolute;color:rgba(255,255,255,.24)}
+  .art.b{left:3%;bottom:7%;width:250px}
+  .art.s{right:3%;top:90px;width:160px}
+  @media(max-width:1100px){.art{opacity:.45}}
+  main{position:relative;z-index:1}
+  main{max-width:1000px;margin:0 auto;padding:48px 20px 60px}
+  .pill{display:inline-flex;align-items:center;gap:8px;background:var(--yellow);color:var(--ink);font:700 .9rem var(--mono);padding:6px 14px;border-radius:4px}
+  .dot{width:9px;height:9px;border-radius:50%;background:#8a8a8a}
+  .dot.up{background:var(--ok)} .dot.down{background:var(--err)}
+  h1{margin:16px 0 0;font:700 clamp(2.2rem,6vw,3.6rem)/1.05 var(--serif);letter-spacing:-.02em;color:var(--cream)}
+  .sub{margin:12px 0 22px;color:#d6dcff;font-size:1.1rem;max-width:46ch}
+  .steps{display:flex;flex-wrap:wrap;gap:10px;margin:0 0 30px;padding:0;list-style:none}
+  .steps li{display:flex;align-items:center;gap:10px;padding:9px 16px 9px 10px;border-radius:999px;background:rgba(255,255,255,.12);color:#d6dcff;font-weight:700;font-size:.95rem;transition:background .2s,color .2s}
+  .steps li span{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.18);font-size:.85rem;transition:background .2s,color .2s}
+  .steps li.done{color:#fff} .steps li.done span{background:var(--yellow);color:var(--ink)}
+  .steps li.on{background:var(--cream);color:var(--ink)} .steps li.on span{background:var(--yellow);color:var(--ink)}
+
+  /* card grid */
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px}
+  .card{
+    all:unset;box-sizing:border-box;cursor:pointer;display:flex;gap:14px;align-items:center;
+    background:var(--cream);color:var(--ink);border-radius:6px;padding:18px;
+    box-shadow:7px 7px 0 var(--shade);transition:transform .12s,box-shadow .12s;
+  }
+  .card:hover{transform:translate(-3px,-3px);box-shadow:10px 10px 0 var(--shade)}
+  .card:active{transform:translate(5px,5px);box-shadow:2px 2px 0 var(--shade)}
+  .card:focus-visible{outline:4px solid var(--yellow);outline-offset:3px}
+  .ico{flex:none;width:58px;height:58px;border-radius:4px;background:var(--yellow);display:grid;place-items:center;font:800 1rem var(--serif);color:var(--ink)}
+  .card:nth-child(2) .ico{background:var(--ink);color:#fff}
+  .card:nth-child(3) .ico{background:var(--indigo);color:#fff}
+  .card:nth-child(4) .ico{background:#f9c9a0}
+  .card:nth-child(5) .ico{background:var(--ink);color:var(--yellow)}
+  .card b{display:block;font:700 1.2rem var(--serif)}
+  .card code{display:block;font:.82rem var(--mono);color:var(--indigo)}
+  .card small{color:var(--muted)}
+
+  /* open card */
+  .view{display:none}
+  .view.on{display:block;animation:open .28s cubic-bezier(.2,.9,.3,1.1)}
+  @keyframes open{from{opacity:0;transform:scale(.93) translateY(14px)}to{opacity:1;transform:none}}
+  .grid.off{display:none}
+  .sheet{position:relative;background:var(--cream);color:var(--ink);border-radius:6px;padding:28px;box-shadow:12px 12px 0 var(--shade)}
+  .sheet::before{content:"";position:absolute;top:-12px;right:36px;width:110px;height:26px;background:var(--yellow);opacity:.95}
+  .top{display:flex;align-items:center;gap:14px;margin-bottom:20px}
+  .back{all:unset;cursor:pointer;padding:8px 14px;border-radius:4px;background:var(--soft);font-weight:700;font-size:.9rem;color:var(--indigo)}
+  .back:hover{background:var(--line)} .back:focus-visible{outline:3px solid var(--indigo)}
+  .top h2{margin:0;font:700 1.7rem var(--serif)}
+  .label{margin:0 0 6px;font-size:.85rem;font-weight:700;color:var(--muted)}
+  .raw{margin:0 0 18px;padding:14px 16px;background:var(--ink);color:var(--cream);border-radius:4px;font:.9rem/1.6 var(--mono);overflow-x:auto}
+  .raw i{font-style:normal;color:var(--yellow)}
+  .send{
+    all:unset;box-sizing:border-box;cursor:pointer;position:relative;overflow:hidden;
+    padding:14px 30px;border-radius:6px;background:var(--yellow);color:var(--ink);font-weight:800;font-size:1.05rem;
+    box-shadow:0 6px 0 var(--yellow-d);transition:transform .08s,box-shadow .08s;
+  }
+  .send:hover{filter:brightness(1.04)}
+  .send:active{transform:translateY(5px);box-shadow:0 1px 0 var(--yellow-d)}
+  .send:focus-visible{outline:4px solid var(--indigo);outline-offset:3px}
+  .send:disabled{cursor:wait;opacity:.75;transform:none;box-shadow:0 6px 0 var(--yellow-d)}
+  .send.busy::after{content:"";position:absolute;left:0;right:0;bottom:0;height:4px;background:var(--ink);animation:run .5s linear infinite}
+  @keyframes run{from{transform:scaleX(.1);transform-origin:left}to{transform:scaleX(1);transform-origin:left}}
+
+  /* response */
+  .resp{margin-top:24px;border:2px solid var(--ink);border-radius:6px;overflow:hidden;background:#fffaf0}
+  .resp.pop{animation:pop .25s ease-out}
+  @keyframes pop{from{opacity:.2;transform:translateY(10px)}to{opacity:1;transform:none}}
+  .wait{padding:30px;text-align:center;color:var(--muted)}
+  .bar{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;padding:14px 18px;background:var(--soft);border-bottom:2px solid var(--ink);font:.95rem var(--mono)}
+  .badge{padding:3px 12px;border-radius:4px;font-weight:800}
+  .s2{background:var(--okbg);color:var(--ok)} .s4{background:var(--warnbg);color:var(--warn)} .s5,.s0{background:var(--errbg);color:var(--err)}
+  .bar .time{margin-left:auto;color:var(--muted)}
+  .cols{display:grid;grid-template-columns:minmax(220px,1fr) 2fr}
+  .hdrs{padding:14px 18px;border-right:2px solid var(--ink);font:.82rem var(--mono)}
+  .hdrs div{display:flex;justify-content:space-between;gap:10px;padding:3px 0}
+  .hdrs span:first-child{color:var(--muted)}
+  .hdrs span{overflow-wrap:anywhere;min-width:0}
+  .hdrs h3{font:700 .82rem var(--mono);margin:0 0 10px;color:var(--ink)}
+  .hdrs div span:last-child{text-align:right}
+  .prev{padding:14px 18px;min-width:0}
+  .prev header{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;font-weight:800}
+  .prev label{font-weight:500;font-size:.88rem;color:var(--muted);cursor:pointer}
+  pre{margin:0;white-space:pre-wrap;word-break:break-word;font:.9rem/1.5 var(--mono)}
+  .prev img{max-width:100%;max-height:300px;border-radius:4px;background:var(--soft)}
+  @media(max-width:700px){.cols{grid-template-columns:1fr}.hdrs{border-right:0;border-bottom:2px solid var(--ink)}main{padding:30px 16px 48px}.sheet{padding:18px}.top{flex-wrap:wrap}.bar .time{margin-left:0}.steps{gap:7px}.steps li{padding:7px 10px;font-size:.8rem}.steps li span{width:21px;height:21px}.grid{grid-template-columns:1fr}}
+  @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
 </head>
 <body>
-  <main>
-    <header>
-      <h1>Static HTTP Server</h1>
-      <p class="intro">Select a file to send an HTTP request.</p>
-    </header>
+<div class="deco" aria-hidden="true">
+  <svg class="art b" viewBox="0 0 260 190" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="4" y="4" width="252" height="182" rx="10"/><path d="M4 38h252"/>
+    <circle cx="24" cy="21" r="4.5" fill="#f58a45" stroke="none"/><circle cx="40" cy="21" r="4.5" fill="currentColor" stroke="none"/><circle cx="56" cy="21" r="4.5" fill="currentColor" stroke="none"/>
+    <rect x="76" y="13" width="150" height="16" rx="8"/>
+    <path d="M28 70h90M28 94h130M28 118h100M28 142h70"/><rect x="156" y="104" width="76" height="56" rx="6"/>
+  </svg>
+  <svg class="art s" viewBox="0 0 200 240" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round">
+    <rect x="4" y="4" width="192" height="62" rx="10"/><rect x="4" y="84" width="192" height="62" rx="10"/><rect x="4" y="164" width="192" height="62" rx="10"/>
+    <circle cx="34" cy="35" r="6" fill="#f58a45" stroke="none"/><circle cx="34" cy="115" r="6" fill="#f58a45" stroke="none"/><circle cx="34" cy="195" r="6" fill="#f58a45" stroke="none"/>
+    <path d="M62 35h96M62 115h96M62 195h96"/>
+  </svg>
+</div>
+<main>
+  <span class="pill"><i class="dot" id="dot"></i><span id="host">Checking server</span></span>
+  <h1>Static HTTP Server</h1>
+  <p class="sub">Choose a file, send a request, and inspect the live HTTP response.</p>
+  <ol class="steps" id="steps">
+    <li><span>1</span>Choose a file</li>
+    <li><span>2</span>Send request</li>
+    <li><span>3</span>Read response</li>
+  </ol>
 
-    <div class="layout">
-      <nav aria-labelledby="files-heading">
-        <h2 id="files-heading"><span class="number">01.</span>Request a file</h2>
-        <div class="endpoints">
-          <a class="endpoint" href="/sample.txt">
-            <strong>Text file</strong>
-            <code>GET /sample.txt</code>
-            <small>Plain text</small>
-          </a>
-          <a class="endpoint" href="/sample.svg">
-            <strong>Image file</strong>
-            <code>GET /sample.svg</code>
-            <small>SVG image</small>
-          </a>
-          <a class="endpoint" href="/data.json">
-            <strong>JSON file</strong>
-            <code>GET /data.json</code>
-            <small>JSON data</small>
-          </a>
-          <a class="endpoint" href="/not-found.txt">
-            <strong>Missing file</strong>
-            <code>GET /not-found.txt</code>
-            <small>File not found</small>
-          </a>
-          <a class="endpoint" href="/%2e%2e%2fetc%2fpasswd">
-            <strong>Unsafe path</strong>
-            <code>GET /%2e%2e%2fetc%2fpasswd</code>
-            <small>Path validation</small>
-          </a>
-        </div>
-        <p class="note">All requests go to the local C server. No external services are used.</p>
-      </nav>
+  <div class="grid" id="grid"></div>
 
-      <section aria-labelledby="response-heading">
-        <h2 id="response-heading"><span class="number">02.</span>Server response</h2>
-        <div class="panel">
-          <div class="status" id="status" role="status">Waiting for a request...</div>
-          <dl class="metadata">
-            <dt>Content-Type</dt><dd id="content-type">—</dd>
-            <dt>Content-Length</dt><dd id="content-length">—</dd>
-          </dl>
-          <div class="toolbar">
-            <span class="label">Response preview</span>
-            <label class="toggle">
-              <input id="pretty" type="checkbox" checked disabled>
-              Pretty-print JSON
-            </label>
-          </div>
-          <div class="preview" id="preview" aria-busy="false">
-            <pre>Choose a file to view its contents.</pre>
-          </div>
-        </div>
-        <p class="note">The status, headers and body above come from the actual HTTP response. Use your browser's Network tab to inspect the request in more detail.</p>
-      </section>
+  <div class="view" id="view">
+    <div class="sheet">
+      <div class="top">
+        <button class="back" id="back">&larr; Back</button>
+        <h2 id="title"></h2>
+      </div>
+      <p class="label">Request</p>
+      <pre class="raw" id="raw"></pre>
+      <button class="send" id="send">Send request</button>
+      <div class="resp" id="resp" aria-live="polite"><div class="wait">Press Send request to see the response.</div></div>
     </div>
+  </div>
+  <noscript><p>Enable JavaScript to use the request dashboard.</p></noscript>
+</main>
 
+<script>
+const FILES = [
+  { name:"Text file",    ico:"TXT",  path:"/sample.txt",        tag:"Plain text" },
+  { name:"Image file",   ico:"SVG",  path:"/sample.svg",        tag:"SVG image" },
+  { name:"JSON file",    ico:"JSON", path:"/data.json",         tag:"JSON data" },
+  { name:"Missing file", ico:"404",  path:"/not-found.txt",     tag:"File not found" },
+  // Encode the slash too: browsers normalize standalone encoded dot segments.
+  { name:"Unsafe path",  ico:"../",  path:"/%2e%2e%2fsecret.txt", tag:"Path traversal" },
+];
 
-    <noscript><p>JavaScript is disabled. The file links still open their original URLs directly.</p></noscript>
-  </main>
+const $ = id => document.getElementById(id);
+const grid = $("grid"), view = $("view"), resp = $("resp"), sendBtn = $("send");
+let current = null, blobUrl = null, last = null, active = null;
 
-  <script>
-    const links = document.querySelectorAll(".endpoint");
-    const statusLine = document.getElementById("status");
-    const typeField = document.getElementById("content-type");
-    const lengthField = document.getElementById("content-length");
-    const preview = document.getElementById("preview");
-    const pretty = document.getElementById("pretty");
+const esc = s => s.replace(/[&<>]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]));
+const shown = p => p;
+const cls = s => s >= 200 && s < 300 ? "s2" : s >= 400 && s < 500 ? "s4" : "s5";
 
-    let rawText = "";
-    let parsedJSON;
-    let isJSON = false;
-    let imageURL = null;
-    let activeRequest = null;
+// highlights the current step; earlier steps are marked done
+function setStep(n) {
+  [...$("steps").children].forEach((li, i) => {
+    li.className = i + 1 < n ? "done" : i + 1 === n ? "on" : "";
+  });
+}
+setStep(1);
 
-    function showText(text) {
-      const pre = document.createElement("pre");
-      pre.textContent = text;
-      preview.replaceChildren(pre);
-    }
+// real check: is the server answering?
+fetch("/", { method: "HEAD", cache: "no-store" })
+  .then(r => { $("dot").className = "dot " + (r.ok ? "up" : "down"); $("host").textContent = (r.ok ? "Online at " : "Error at ") + location.host; })
+  .catch(() => { $("dot").className = "dot down"; $("host").textContent = "Server not reachable"; });
 
-    function renderText() {
-      showText(isJSON && pretty.checked
-        ? JSON.stringify(parsedJSON, null, 2)
-        : rawText);
-    }
+FILES.forEach(f => {
+  const b = document.createElement("button");
+  b.className = "card";
+  b.innerHTML = `<span class="ico">${f.ico}</span><span><b>${f.name}</b><code>GET ${shown(f.path)}</code><small>${f.tag}</small></span>`;
+  b.onclick = () => openCard(f, b);
+  grid.appendChild(b);
+});
 
-    function clearImage() {
-      if (imageURL) {
-        URL.revokeObjectURL(imageURL);
-        imageURL = null;
-      }
-    }
+let selectedCard = null;
+function clearPreview() {
+  if (blobUrl) { URL.revokeObjectURL(blobUrl); blobUrl = null; }
+  last = null;
+}
+function cancelRequest() {
+  if (active) { active.abort(); active = null; }
+  sendBtn.disabled = false;
+  sendBtn.classList.remove("busy");
+  resp.setAttribute("aria-busy", "false");
+}
 
-    pretty.addEventListener("change", renderText);
+function openCard(f, button) {
+  cancelRequest();
+  clearPreview();
+  selectedCard = button;
+  current = f;
+  sendBtn.textContent = "Send request";
+  $("title").textContent = f.name;
+  $("raw").innerHTML = `<i>GET</i> ${esc(shown(f.path))} HTTP/1.1\nHost: ${esc(location.host)}`;
+  resp.className = "resp";
+  resp.innerHTML = `<div class="wait">Press Send request to see the response.</div>`;
+  grid.classList.add("off");
+  setStep(2);
+  view.classList.remove("on"); void view.offsetWidth; view.classList.add("on");
+  sendBtn.focus();
+}
 
-    async function requestFile(path, selectedLink) {
-      if (activeRequest) activeRequest.abort();
-      const controller = new AbortController();
-      activeRequest = controller;
+$("back").onclick = () => {
+  cancelRequest();
+  clearPreview();
+  current = null;
+  view.classList.remove("on");
+  grid.classList.remove("off");
+  setStep(1);
+  if (selectedCard) selectedCard.focus();
+};
 
-      clearImage();
-      isJSON = false;
-      pretty.disabled = true;
-      typeField.textContent = "—";
-      lengthField.textContent = "—";
-      preview.setAttribute("aria-busy", "true");
-      statusLine.removeAttribute("data-success");
-      statusLine.textContent = "GET " + path + " -> waiting...";
-      showText("Loading response...");
+sendBtn.onclick = async () => {
+  if (!current || active) return;
+  const controller = new AbortController();
+  active = controller;
+  const file = current;
+  sendBtn.disabled = true;
+  sendBtn.classList.add("busy");
+  resp.setAttribute("aria-busy", "true");
+  clearPreview();
+  resp.innerHTML = `<div class="wait">Waiting for the server...</div>`;
+  setStep(2);
+  const t0 = performance.now();
+  let res, body, kind = "text", error = null;
+  try {
+    res = await fetch(file.path, { cache: "no-store", signal: controller.signal });
+    const type = res.headers.get("content-type") || "";
+    if (res.ok && type.startsWith("image/")) { kind = "image"; body = await res.blob(); }
+    else { body = await res.text(); kind = type.includes("json") ? "json" : "text"; }
+  } catch (e) { error = e.message; }
+  if (active !== controller) return;
+  const ms = (performance.now() - t0).toFixed(1);
+  active = null;
+  sendBtn.disabled = false;
+  sendBtn.classList.remove("busy");
+  resp.setAttribute("aria-busy", "false");
+  last = { kind, body };
 
-      links.forEach(link => link.removeAttribute("aria-current"));
-      selectedLink.setAttribute("aria-current", "true");
+  if (error) {
+    resp.innerHTML = `<div class="bar"><span class="badge s0">No response</span></div><div class="wait">${esc(error)}. Is the server running?</div>`;
+  } else {
+    const hdrs = [...res.headers].map(([k,v]) => `<div><span>${esc(k)}</span><span>${esc(v)}</span></div>`).join("");
+    resp.innerHTML = `
+      <div class="bar">
+        <span class="badge ${cls(res.status)}">${res.status} ${esc(res.statusText)}</span>
+        <span class="time" title="Browser request and response body time">Round trip: ${ms} ms</span>
+      </div>
+      <div class="cols">
+        <div class="hdrs"><h3>Response headers</h3>${hdrs || "No headers"}</div>
+        <div class="prev"><header>Response body
+          ${kind === "json" ? `<label><input type="checkbox" id="pp" checked> Pretty-print</label>` : ""}</header>
+          <div id="body"></div></div>
+      </div>`;
+    renderBody();
+    const pp = $("pp");
+    if (pp) pp.onchange = renderBody;
+  }
+  sendBtn.textContent = "Send again";
+  setStep(3);
+  resp.classList.remove("pop"); void resp.offsetWidth; resp.classList.add("pop");
+};
 
-      try {
-        const response = await fetch(path, { signal: controller.signal });
-        if (activeRequest !== controller) return;
-
-        const contentType = response.headers.get("Content-Type") || "";
-        statusLine.textContent = "GET " + path + " -> " +
-          response.status + (response.statusText ? " " + response.statusText : "");
-        statusLine.dataset.success = String(response.ok);
-        typeField.textContent = contentType || "—";
-        lengthField.textContent = response.headers.get("Content-Length") || "—";
-
-        if (contentType.toLowerCase().startsWith("image/") && response.ok) {
-          const blob = await response.blob();
-          if (activeRequest !== controller) return;
-          imageURL = URL.createObjectURL(blob);
-          const image = document.createElement("img");
-          image.src = imageURL;
-          image.alt = "Image returned by " + path;
-          preview.replaceChildren(image);
-        } else {
-          const text = await response.text();
-          if (activeRequest !== controller) return;
-          rawText = text;
-          if (contentType.toLowerCase().includes("json")) {
-            try {
-              parsedJSON = JSON.parse(rawText);
-              isJSON = true;
-            } catch {
-              isJSON = false;
-            }
-          }
-          pretty.disabled = !isJSON;
-          renderText();
-        }
-      } catch (error) {
-        if (error.name === "AbortError" || activeRequest !== controller) return;
-        statusLine.removeAttribute("data-success");
-        statusLine.textContent = "GET " + path + " -> request failed";
-        showText("Could not read a response. Check that the C server is running.");
-      } finally {
-        if (activeRequest === controller) {
-          preview.setAttribute("aria-busy", "false");
-        }
-      }
-    }
-
-    links.forEach(link => {
-      link.addEventListener("click", event => {
-        if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey ||
-            event.button !== 0) return;
-        event.preventDefault();
-        requestFile(link.getAttribute("href"), link);
-      });
-    });
-
-    requestFile(links[0].getAttribute("href"), links[0]);
-  </script>
+function renderBody() {
+  if (!last) return;
+  const el = $("body"), { kind, body } = last;
+  if (!el) return;
+  if (kind === "image") {
+    if (blobUrl) URL.revokeObjectURL(blobUrl);
+    blobUrl = URL.createObjectURL(body);
+    el.innerHTML = `<img src="${blobUrl}" alt="Server response">`;
+  } else if (kind === "json") {
+    let out = body;
+    try { out = $("pp").checked ? JSON.stringify(JSON.parse(body), null, 2) : body; } catch {}
+    el.innerHTML = `<pre>${esc(out)}</pre>`;
+  } else {
+    el.innerHTML = `<pre>${esc(body) || "(empty body)"}</pre>`;
+  }
+}
+</script>
 </body>
 </html>
