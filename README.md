@@ -1,6 +1,5 @@
 # Static File HTTP Server
 
-Systems Programming — Project 83
 
 A small HTTP server written in C using TCP sockets and file handling. It serves one client at a time from a selected directory, without an existing HTTP server library.
 
